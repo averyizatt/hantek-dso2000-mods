@@ -16,3 +16,5 @@ programs/presets/
 programs/button_codes/
 __pycache__/
 venv/
+
+unlock/original_values.json

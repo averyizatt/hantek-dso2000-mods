@@ -7,6 +7,7 @@
 <p align="center">
 <a href="#what-it-can-do">What it can do</a> ·
 <a href="#will-it-work-on-my-scope">Will it work on mine?</a> ·
+<a href="#turn-a-dso2c10-into-a-dso2c15-or-dso2d15">Unlock</a> ·
 <a href="#set-it-up">Set it up</a> ·
 <a href="#how-to">How to</a> ·
 <a href="#if-something-goes-wrong">Problems</a> ·
@@ -26,6 +27,7 @@
 
 **On the scope itself**
 
+- [Turn a DSO2C10 into a DSO2C15 or DSO2D15](#turn-a-dso2c10-into-a-dso2c15-or-dso2d15), with the hidden generator switched on
 - Your own picture behind the grid
 - Your own start-up screen
 - A red theme for the trace, icons and highlights
@@ -58,9 +60,52 @@ Other DSO2000 models and software versions may differ, and nobody has tried them
 > [!WARNING]
 > A mistake while changing the scope can stop it from starting. **Make a full flash backup before you change anything.** You do this at your own risk.
 
+## Turn a DSO2C10 into a DSO2C15 or DSO2D15
+
+This is the quick one. It works on an unmodified scope over the rear USB cable, takes a few minutes and can be undone.
+
+| The scope then reports | What changes | Tested here? |
+|---|---|---|
+| **DSO2C15** | The model name only | No, but it uses the same command |
+| **DSO2D15** | The model name, and the generator is switched on | **Yes.** The generator works and the change survives restarts |
+
+**What to expect**
+
+- **Bandwidth:** the 150 MHz models are sold as faster, but nothing was found in the scope's software that links the model name to bandwidth. The scope is probably as fast as it always was. It has not been measured.
+- **Generator:** it only works if its parts are on your board, and some DSO2C10 scopes are reported not to have them. If the menu appears but no signal comes out, software cannot fix that.
+
+**Steps**
+
+1. Make a [full backup](docs/FINDINGS.md#recovery-mode-fel) first if you can. It is the only way back if the scope's memory gets damaged.
+2. Connect the scope's **rear** USB port to the PC. Give the device called `DSO2C10` the **WinUSB** driver, for example with [Zadig](https://zadig.akeo.ie).
+3. Install [Python](https://www.python.org), then open PowerShell in the project folder:
+
+   ```powershell
+   python -m pip install pyusb libusb-package
+   python unlock\set_model.py show
+   ```
+
+   `show` only reads. Check that it finds your scope.
+4. Choose one:
+
+   ```powershell
+   python unlock\set_model.py DSO2D15
+   ```
+
+   ```powershell
+   python unlock\set_model.py DSO2C15
+   ```
+
+   It keeps your original values in `unlock\original_values.json`, makes the change and reads it back. It should end with `OK`.
+5. Unplug the USB cable and look at the model on the scope's system information page.
+
+**To go back,** run `python unlock\set_model.py restore`.
+
+The method comes from the [DSO2000 thread on the EEVblog forum](https://www.eevblog.com/forum/testgear/hantek-dso2x1x-models-master-thread/). The commands are in the [technical notes](docs/FINDINGS.md#unlocking-150-mhz-and-the-generator) if you want to send them yourself.
+
 ## Set it up
 
-You do this once. **Everything here needs step 2**, including the Windows programs: they use the USB connection that it adds.
+You do this once. **Everything below needs step 2**, including the Windows programs: they use the USB connection that it adds. Only the model change above works without it.
 
 ### 1. Back up the scope
 
@@ -225,14 +270,6 @@ The scope stops measuring while you play. The game only runs from temporary memo
 
 </details>
 
-<details>
-<summary><b>Unlock 150 MHz and the generator</b></summary>
-<br>
-
-The commands that worked on this scope are in [Unlocking](docs/FINDINGS.md#unlocking-150-mhz-and-the-generator). Read the warnings there, and write down your original values first.
-
-</details>
-
 ## If something goes wrong
 
 | Problem | Try this |
@@ -255,6 +292,7 @@ The commands that worked on this scope are in [Unlocking](docs/FINDINGS.md#unloc
 
 | Folder | Contents |
 |---|---|
+| [`unlock/`](unlock) | Changes the model the scope reports, and can restore it |
 | [`programs/`](programs) | The Windows programs, ready to run |
 | [`src/`](src) | Their C# source code |
 | [`background/`](background) | Picture behind the trace |
@@ -267,5 +305,9 @@ The commands that worked on this scope are in [Unlocking](docs/FINDINGS.md#unloc
 ## Not included
 
 There is no Hantek firmware, no flash backup and no Doom game file here. The scripts work with files from your own scope.
+
+## Licence
+
+[MIT](LICENSE): use it, change it and share it, as long as you keep the copyright notice. It covers the files in this project, not Hantek's software or Doom.
 
 This project is not connected to Hantek or id Software, and comes with no warranty.

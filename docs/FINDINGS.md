@@ -66,7 +66,12 @@ PRIVate:SET:MODEl1 DSO2D15
 PRIVate:SET:PCB "003.002.001.000.000.000.000.001"
 ```
 
-It now reports itself as a DSO2D15 and the generator works. The serial number did not change.
+It now reports itself as a DSO2D15 and the generator works. The serial number did not change, and the new values survive restarts. `unlock/set_model.py` does the same with checks and an undo.
+
+- The last digit of the board number switches the generator on. A model name with `2D` in it is said to do so too.
+- The model name looks like a label only. Nothing was found in the software that uses it to set the bandwidth, and the signal chip loads the same program for every model. The real bandwidth was *not tested*.
+- `DSO2C15`, with the board number left alone, was *not tested*.
+- The method is from the EEVblog forum's DSO2000 master thread.
 
 **Do not send** `PRIVate:FACTORY:RESET`, `PRIVate:CLEAr:EE` or `PRIVate:WRITE:EEPROM`. They look like they could erase the calibration.
 
