@@ -1,4 +1,4 @@
-/* Puts a picture behind the trace on a Hantek DSO2000. Loaded next to the scope's program with LD_PRELOAD; changes no Hantek file.
+/* Puts a picture behind the trace on a Hantek DSO2000, and makes a white CH2 trace really white. Loaded next to the scope's program with LD_PRELOAD; changes no Hantek file.
  *
  * libanolis keeps a finished plot background (black with the grid) and copies it into the plot before every redraw.
  * This stands in front of that copy. Black dots of the background are replaced by the picture, so grid and traces stay on top.
@@ -43,4 +43,20 @@ int anolis_wave_plot_backgroud(void *plot) {
         }
     }
     return real ? real(plot) : -1;
+}
+
+/* Traces: libanolis keeps only the hue of a trace colour and sets the lightness from the intensity (50%), so a white trace comes out mid-grey.
+ * If CH2's colour has come out as exactly that grey, it is made twice as light, which is white. Coloured traces are left alone. */
+enum { P_INTENSITY = 0xbc, P_TRACE_COLOURS = 0x69a3d, CH2 = 1 };
+
+void anolis_wave_plot_set_chn_wave_color(void *plot, int chn, unsigned colour) {
+    static void (*real)(void *, int, unsigned);
+    if (!real) real = (void (*)(void *, int, unsigned))dlsym(RTLD_NEXT, "anolis_wave_plot_set_chn_wave_color");
+    if (!real) return;
+    real(plot, chn, colour);
+    if (plot && chn == CH2) {
+        unsigned char *c = (unsigned char *)plot + P_TRACE_COLOURS + 4 * chn; int grey = INT(plot, P_INTENSITY) * 255 / 100;
+        if (grey < 1 || grey > 255 || c[0] != c[1] || c[1] != c[2] || c[0] > grey + 1 || c[0] < grey - 1) return;   /* a real colour, or another software version */
+        c[0] = c[1] = c[2] = grey > 127 ? 255 : 2 * grey + 1;
+    }
 }

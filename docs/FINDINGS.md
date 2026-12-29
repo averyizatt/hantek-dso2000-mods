@@ -131,6 +131,7 @@ Checked by playing two shapes into CH1: both matched by more than 99%. Sharp edg
 ## Theme
 
 - Trace colours are a table in `phoenix` at `0xBB1F4`. Nine bytes make the red theme.
+- `libanolis` keeps only the hue of a trace colour and sets the lightness from the intensity, normally 50%. White therefore comes out mid-grey (`7f7f7f`), whatever the table says. `background/plotbg.c` corrects this for CH2 in `anolis_wave_plot_set_chn_wave_color`; the colours in use are at `0x69A3D` + 4 x channel in the plot structure.
 - Icons are `/dso/app/res/drawable/*.ico`. They are not real .ico files: width and height as 32-bit numbers, then RGBA dots.
 - The same pictures are packed again inside `/dso/app/res_drawable.bin`, and some are only used from there. Change both.
 - `build_theme.py` makes the package from your own files. Unpack `stealth_red.tar.gz` in `/dso/app`, then on the scope: `sh /dso/app/theme/theme.sh install`, restart, `confirm`. Then `addbin <res_red.bin.gz>` for the packed pictures, restart, `confirm`.
