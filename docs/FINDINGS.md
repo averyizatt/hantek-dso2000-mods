@@ -31,8 +31,19 @@ Linux reports all six as writable. Inside mtd0, the bootloader fills `0x0` to `0
 768000 bytes at `0x200000`: 800x480, two bytes per dot, no header. It takes six erase blocks, `0x200000` to `0x2C0000`, with nothing else in them. U-Boot has "read logo" code that prints `SPI-NAND: read logo: ERROR` if it fails.
 
 - The live flash was read from the running scope and matched the backup.
-- **Writing a new one has not been tried.** The colour order there is a guess, because Hantek's picture is all grey.
+- **Writing a new one works from the running scope** with its own `flash_erase` and `nandwrite`. Done twice here. The whole partition was compared afterwards: only the picture had changed, and the scope started normally.
+- The panel shows red and blue exchanged and Linux does not correct that, so the splash is written exchanged too.
+- `splash/splash.sh` does the write, keeps the first picture and can put it back.
 - `/dso/app/root/logo.disp` looks like a splash file by its name, but it only stores the language setting.
+
+### Picture behind the trace
+
+`libanolis` keeps a finished background (black plus the grid) and copies it into the plot before every redraw, in `anolis_wave_plot_backgroud`. phoenix calls that function through the normal dynamic linker, so a small library loaded with `LD_PRELOAD` can stand in front of it.
+
+- Offsets in the plot structure: width `0x9c`, height `0xa0`, finished background `0xb0`. Dots are 16-bit with red and blue exchanged.
+- `background/plotbg.c` replaces the black dots of that background with the picture, only after the scope has rebuilt it. Grid and traces stay on top.
+- Processor use was 82 to 83% with and without it. Checked with one channel, two channels and XY.
+- The library has to be soft-float ARMv5 and use nothing newer than glibc 2.4 symbols from the scope's own C library (2.23).
 
 ## Recovery mode (FEL)
 
@@ -133,8 +144,19 @@ Checked by playing two shapes into CH1: both matched by more than 99%. Sharp edg
 - Its debug log prints "pressed" and "released" the wrong way round.
 - About 18 MB of RAM stays free. The PC sees 2 to 3 pictures a second; the scope's own screen should be faster, but its speed was not measured.
 
+## Frequency response
+
+- Every frequency gets a recording of 6 to 15 full waves. A sine of the known frequency is fitted to all samples, which gives size and phase and ignores most noise.
+- Simulated filter with noise and 8-bit steps: worst error 0.015 dB and 0.08 degrees.
+- Generator straight into CH1 through a 10x probe: -1.0 to +1.4 dB from 20 Hz to 1 MHz. It rises by about 2.4 dB between 60 Hz and 10 kHz, which looks like a probe whose trimmer needs adjusting. The spikes on square waves fit that too.
+- CH2 with nothing connected: below -75 dB.
+- *Not tested* on a real filter or amplifier yet.
+
 ## Traps
 
+- **A restart runs the start-up scripts twice.** On the way down, `rcK` calls every script in `/etc/init.d` once more, and `S31local.sh` ignores the word `stop` and starts the scope program again. Anything that counts starts has to check `/proc/uptime`.
+- When phoenix is closed and started again, Windows may give the scope another COM number.
+- There is no `diff` on the scope.
 - BusyBox here has no `base64` or `timeout`, and its `dd` has no `count_bytes`. `head -c`, `gunzip`, `uudecode` and `usleep` work.
 - UBI formats blank flash when you attach it. Check for the `UBI#` mark first, and never attach the `data` partition.
 - The front USB port logged `VBUS_ERROR in a_wait_vrise`: its 5 V did not come up. No stick or card was ever detected on this scope.

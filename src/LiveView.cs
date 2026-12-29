@@ -1,4 +1,4 @@
-// Live view of a Hantek DSO2000 display over the rear USB cable (needs the console mod).
+﻿// Live view of a Hantek DSO2000 display over the rear USB cable (needs the console mod).
 // On the scope it only reads /dev/fb0. Nothing is stored there, not even temporarily.
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Drawing; using System.Drawing.Drawing2D; using System.Drawing.Imaging;
 using System.IO; using System.IO.Compression; using System.IO.Ports; using System.Runtime.InteropServices; using System.Text; using System.Text.RegularExpressions;
@@ -144,6 +144,7 @@ class View : Form {
         if (a.Length == 2 && a[0] == "/gentest") return RemoteTest.Gen(a[1]);
         if (a.Length == 2 && (a[0] == "/shapetest" || a[0] == "/shapecheck")) return RemoteTest.Shape(a[1], a[0] == "/shapetest");
         if (a.Length == 2 && a[0] == "/remotetest") return RemoteTest.Run(a[1]);
+        if (a.Length == 2 && a[0] == "/sweeptest") return RemoteTest.Sweep(a[1]);
         if (a.Length == 4 && a[0] == "/test") return Test(int.Parse(a[1]), a[2], a[3]);
         SetProcessDPIAware(); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); Application.Run(new View()); return 0;
     }

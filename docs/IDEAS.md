@@ -1,12 +1,10 @@
 # Ideas not done yet
 
-"Checked" means the way in was confirmed on a real scope, but the mod itself was not made.
+None of these has been made. The start-up screen, the picture behind the trace and frequency response plots were on this list and now work.
 
 ## Looks
 
-- **Your own start-up screen. Checked.** The splash is a plain 800x480 picture at `0x200000` in flash, apart from the bootloader code. The scope already has `flash_erase` and `nandwrite`, and Linux reports that partition as writable. `splash/` makes the file. ![](images/splash_idea.png)
 - **A start-up animation.** After the splash there are several seconds before the scope program starts. A small script could draw to `/dev/fb0` in that gap. Likely.
-- **A picture behind the trace.** The program copies a ready-made background picture into the plot before each redraw (`anolis_wave_plot_backgroud` in libanolis), so it should be possible to swap it. Needs a code change in the program or library. Possible, harder.
 - **New words in the menus.** The text is in `res_str.bin`. Its format has not been worked out.
 - **More themes.** Only nine colour bytes and the icon files matter; see `theme/`.
 
@@ -21,7 +19,7 @@
 
 ## Useful
 
-- **Frequency response plots.** Step the generator, measure CH1 and CH2, draw the curve on the PC. All the commands needed are known.
+- **Different backgrounds by mode,** or a new one at every start.
 - **Automatic logging** of measurements over hours.
 - **Protocol decoding on the PC** from saved waveforms.
 - **Hidden menus.** The program contains menus for a multimeter, network, recorder and CAN/LIN decoding from other models. Many need hardware this scope does not have.

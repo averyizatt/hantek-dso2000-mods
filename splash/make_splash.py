@@ -3,8 +3,8 @@
 python make_splash.py picture.png splash.bin     800x480, 16 bits per dot = 768000 bytes, plus a preview .png
 python make_splash.py --view splash.bin out.png  shows a splash file (also one read from the scope at 0x200000)
 
-This only makes files on the PC. WRITING ONE TO THE SCOPE HAS NOT BEEN TRIED YET. See docs/FINDINGS.md.
-Red and blue are exchanged, as in the scope's screen memory. Hantek's own splash is grey, so that order is a guess for this area."""
+This only makes files on the PC. splash.sh writes one on the scope.
+Red and blue are exchanged, as in the scope's screen memory."""
 import sys
 from PIL import Image, ImageOps
 W, H = 800, 480

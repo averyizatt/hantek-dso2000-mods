@@ -41,6 +41,24 @@ static class RemoteTest {
         } } catch (Exception e) { bad++; o.AppendLine("ERROR " + e.Message); }
         File.WriteAllText(Path.Combine(dir, "shape.txt"), o.ToString()); return bad;
     }
+    // The fit against made-up signals first; then real sweeps with the generator wired to CH1 only through a 10x probe and nothing on CH2.
+    public static int Sweep(string dir) {
+        var o = new StringBuilder(); int bad = 0; Action<string, bool, string> ck = (n, ok, d) => { if (!ok) bad++; o.AppendLine((ok ? "PASS " : "FAIL ") + n + "  " + d); }; Directory.CreateDirectory(dir);
+        var rnd = new Random(1); double worst = 0, worstP = 0; foreach (var x in new[] { 0.1, 0.5, 1, 3, 10 }) { int n = 4000; double rate = n / 7.3, fc = 1; double g = 1 / Math.Sqrt(1 + x * x), ph = -Math.Atan(x); Func<double, double, double[]> sig = (a, p) => Enumerable.Range(0, n).Select(i => Math.Round((a * Math.Cos(2 * Math.PI * fc * i / rate + p) + 0.02 * (rnd.NextDouble() - 0.5)) / (a / 80)) * (a / 80) + 0.3).ToArray(); var u = Response.Fit(sig(1, 0.7), rate, fc); var v = Response.Fit(sig(g, 0.7 + ph), rate, fc); worst = Math.Max(worst, Math.Abs(20 * Math.Log10(v[0] / u[0] / g))); worstP = Math.Max(worstP, Math.Abs(v[1] - u[1] - ph * 180 / Math.PI)); }
+        ck("fit finds a simulated RC filter", worst < 0.05 && worstP < 0.5, "worst error " + worst.ToString("0.000") + " dB, " + worstP.ToString("0.00") + " degrees");
+        var rc = new Response { Plan = new SweepPlan() }; foreach (var f in rc.Plan.Freqs()) rc.Dots.Add(new Response.Dot { F = f, In = 1, Out = 1, Db = -10 * Math.Log10(1 + f * f / 1e6), Phase = -Math.Atan(f / 1000) * 180 / Math.PI }); using (var b = rc.Plot()) b.Save(Path.Combine(dir, "example_rc.png"), ImageFormat.Png); ck("3 dB point of a 1 kHz filter", rc.Corners().Count == 1 && Math.Abs(rc.Corners()[0] - 1000) < 15, string.Join(",", rc.Corners()));
+        try { using (var r = new Remote()) {
+            var before = Preset.Read(r); bool run = r.Running, g; try {
+                r.Set("CHANnel1:PROBe", "10"); r.Set("CHANnel2:PROBe", "10"); var mid = Preset.Read(r); var t = System.Diagnostics.Stopwatch.StartNew();
+                var a = Response.Run(r, new SweepPlan { From = 20, To = 1e6, Points = 11, Volts = 2, Out = 0, OneProbe = true }, q => true); a.Csv(Path.Combine(dir, "direct.csv")); using (var b = a.Plot()) b.Save(Path.Combine(dir, "direct.png"), ImageFormat.Png);
+                ck("generator straight into CH1 is flat", a.Dots.All(d => Math.Abs(d.Db) < 1.5 && !d.Weak), a.Dots.Min(d => d.Db).ToString("0.00") + " to " + a.Dots.Max(d => d.Db).ToString("0.00") + " dB, " + (t.Elapsed.TotalSeconds / a.Dots.Count).ToString("0.0") + " s a point");
+                ck("output off, settings back", r.Get("DDS:SWITch") == "OFF" && Preset.Read(r).SequenceEqual(mid), "");
+                var c = Response.Run(r, new SweepPlan { From = 1000, To = 10000, Points = 3, Volts = 2 }, q => true); c.Csv(Path.Combine(dir, "ch2_open.csv")); ck("nothing on CH2 reads as very small", c.Dots.All(d => d.Db < -35), string.Join(", ", c.Dots.Select(d => d.Db.ToString("0") + (d.Weak ? " weak" : ""))));
+                int k = 0; var n = Response.Run(r, new SweepPlan { From = 1000, To = 10000, Points = 3, Volts = 2 }, q => ++k < 2); ck("cancel switches off and puts back", n == null && r.Get("DDS:SWITch") == "OFF" && Preset.Read(r).SequenceEqual(mid), "");
+            } finally { if (r.Get("DDS:SWITch") == "ON") r.Set("DDS:SWITch", "OFF"); var m = Preset.Apply(r, before, out g); r.Running = run; ck("everything put back", m.Count == 0 && Preset.Read(r).SequenceEqual(before) && r.Get("DDS:SWITch") == "OFF", string.Join("; ", m)); }
+        } } catch (Exception e) { bad++; o.AppendLine("ERROR " + e); }
+        File.WriteAllText(Path.Combine(dir, "sweep.txt"), o.ToString()); return bad;
+    }
     public static int Run(string dir) {
         var o = new StringBuilder(); int bad = 0; Action<string, bool, string> ck = (n, ok, d) => { if (!ok) bad++; o.AppendLine((ok ? "PASS " : "FAIL ") + n + "  " + d); }; Directory.CreateDirectory(dir);
         try { using (var r = new Remote()) {
