@@ -1,0 +1,30 @@
+#!/bin/sh
+# emulator only: real rootfs from the scope backup, theme run with the scope's own shell tools
+exec >/dev/console 2>&1
+P(){ echo "T: $*"; }
+M=$(grep 'partition 1' /proc/mtd | sed 's/^mtd\([0-9]*\):.*/\1/')
+D=; n=0; while [ -z "$D" ] && [ $n -lt 15 ]; do for x in vda sda; do [ -z "$D" ] && dd if=/dev/$x of=/dev/null bs=131072 count=8 2>/dev/null && D=/dev/$x; done; sleep 1; n=$((n+1)); done
+L=0; while read b; do [ $b -lt 632 ] || continue; dd if=$D of=/dev/mtd$M bs=131072 skip=$((168+b)) seek=$b count=1 conv=notrunc 2>/dev/null && L=$((L+1)); done < /test/blocks; P "loaded $L blocks"
+ubiattach -m $M -O 2048 /dev/ubi_ctrl >/dev/null; sleep 1; mount -t ubifs ubi0:rootfs /mnt/root || { P "FAIL mount - test stopped"; sync; reboot -f; sleep 9; }
+X=/mnt/root; mount -t proc proc $X/proc; mount --bind /dev $X/dev; mount -t tmpfs tmpfs $X/tmp
+C(){ chroot $X /bin/sh -c "$1"; }
+sums(){ (cd $X; find . -xdev -type f ! -path './dso/app/theme/*' ! -path './proc/*' ! -path './tmp/*' ! -path './dev/*' | sort | xargs sha256sum) > $1; }
+sums /tmp/s0; P "files $(wc -l < /tmp/s0)"
+cp /test/pkg.tar.gz $X/tmp/; C "cd /dso/app && gunzip -c /tmp/pkg.tar.gz | tar -xf - && ls theme" 
+C "sh /dso/app/theme/theme.sh check"
+T="sh /dso/app/theme/theme.sh"; G=/etc/init.d/S29theme_guard.sh
+boot(){ C "for i in $G; do [ -f \$i ] && ( trap - INT QUIT TSTP; set start; . \$i ); done; true"; }
+same(){ sums /tmp/sx; cmp -s /tmp/s0 /tmp/sx; }
+C "$T install" | grep -q INSTALLED; C "$T confirm"; sums /tmp/s_red
+cp /test/theme2.sh $X/dso/app/theme/theme.sh; cp /test/info2 $X/dso/app/theme/; cp /test/bin.gz $X/tmp/
+printf 'zz' | dd of=$X/tmp/bad.gz bs=1 count=0 2>/dev/null; head -c 90000 /test/bin.gz > $X/tmp/bad.gz
+C "$T addbin /tmp/bad.gz" | grep -q damaged; sums /tmp/sx; cmp -s /tmp/s_red /tmp/sx && P "PASS damaged picture file refused, nothing changed" || P "FAIL damaged"
+C "$T addbin /tmp/bin.gz" | grep -q INSTALLED && P "PASS addbin" || P "FAIL addbin"
+sums /tmp/sx; grep -vxFf /tmp/s_red /tmp/sx | cut -c67- | sed 's/^/T:   changed /'
+boot; C "$T check"; C "$T check" | grep -q 'packed pictures: red' && P "PASS first start keeps it" || P "FAIL first"
+boot; same && P "PASS unconfirmed second start restores full original" || { P "FAIL guard"; cat $X/dso/app/theme/last_undo.log; }
+C "$T install" >/dev/null; C "$T confirm"; C "$T addbin /tmp/bin.gz" >/dev/null; boot; C "$T confirm"; boot; boot; C "$T check" | grep -q 'packed pictures: red' && [ ! -f $X$G ] && P "PASS confirmed stays" || P "FAIL confirm"
+C "$T undo"; same && P "PASS undo restores full original" || P "FAIL undo"
+umount $X/tmp; umount $X/proc; umount $X/dev; umount $X && mount -t ubifs -o ro ubi0:rootfs $X && same && P "PASS storage clean after remount" || P "FAIL remount"
+dmesg | grep -iE 'ubi.*(error|corrupt)|ubifs.*error|oops|BUG' | head -5
+P END; sync; sleep 1; reboot -f

@@ -1,0 +1,17 @@
+#!/bin/sh
+# USB serial console through the back port, using the mod's own two drivers
+insmod /helper/u_serial.ko && insmod /helper/usb_f_acm.ko || { echo "HELPER: driver load failed"; exit 1; }
+mount -t configfs none /sys/kernel/config 2>/dev/null
+G=/sys/kernel/config/usb_gadget/helper
+mkdir -p $G && cd $G || exit 1
+echo 0x1d6b > idVendor; echo 0x0104 > idProduct
+mkdir -p strings/0x409 configs/c.1/strings/0x409 functions/acm.0
+echo HELPER-RAM > strings/0x409/serialnumber
+echo helper > strings/0x409/manufacturer
+echo "Scope RAM helper" > strings/0x409/product
+echo acm > configs/c.1/strings/0x409/configuration
+ln -s functions/acm.0 configs/c.1
+for m in /sys/devices/platform/soc/*.usb/musb-hdrc.*.auto/mode; do [ -w "$m" ] && echo peripheral > "$m"; done
+n=0; while [ -z "$(ls /sys/class/udc)" ] && [ $n -lt 10 ]; do sleep 1; n=$((n+1)); done
+U=$(ls /sys/class/udc | head -n 1); [ -n "$U" ] || { echo "HELPER: no USB controller"; exit 1; }
+echo "$U" > UDC && echo "HELPER: console up on $U"

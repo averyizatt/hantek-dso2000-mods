@@ -1,0 +1,3 @@
+#!/bin/sh
+# read-only look around
+uname -a; echo; cat /proc/mtd; echo; ls /sys/class/udc /sys/class/ubi 2>/dev/null; free; grep -iE 'nand|mtd|ubi|musb|usb' /tmp/d 2>/dev/null || dmesg | grep -iE 'nand|mtd|ubi|musb|usb'

@@ -1,0 +1,140 @@
+# Findings
+
+Worked out on one DSO2C10, software `3.0.1 (250509.00)`, December 2026. Things marked *not tested* are exactly that.
+
+## Hardware
+
+- Allwinner F1C100s/F1C200s type chip (ARM926), 55 MB of usable RAM, about 28 MB free.
+- Linux `5.2.0-licheepi-nano`, BusyBox 1.26.2, U-Boot 2018.01.
+- 128 MB SPI NAND flash, 128 KB erase blocks.
+- 800x480 screen, 16-bit colour, at `/dev/fb0`. **Red and blue are exchanged** compared with normal RGB565.
+- The scope itself is one program, `/dso/app/phoenix`. Nothing restarts it if it is stopped.
+- Rear USB is `049F:505E`.
+
+## Flash layout
+
+From `/proc/mtd`:
+
+| Partition | Start | Size | Name |
+|---|---|---|---|
+| mtd0 | `0x0000000` | `0x0300000` | boot |
+| mtd1 | `0x0300000` | `0x0A00000` | cache |
+| mtd2 | `0x0D00000` | `0x0200000` | dtb |
+| mtd3 | `0x0F00000` | `0x0600000` | kernel |
+| mtd4 | `0x1500000` | `0x4F00000` | rootfs (UBIFS) |
+| mtd5 | `0x6400000` | `0x1C00000` | data |
+
+Linux reports all six as writable. Inside mtd0, the bootloader fills `0x0` to `0x40000` and the splash starts at `0x200000`.
+
+### Start-up screen
+
+768000 bytes at `0x200000`: 800x480, two bytes per dot, no header. It takes six erase blocks, `0x200000` to `0x2C0000`, with nothing else in them. U-Boot has "read logo" code that prints `SPI-NAND: read logo: ERROR` if it fails.
+
+- The live flash was read from the running scope and matched the backup.
+- **Writing a new one has not been tried.** The colour order there is a guess, because Hantek's picture is all grey.
+- `/dso/app/root/logo.disp` looks like a splash file by its name, but it only stores the language setting.
+
+## Recovery mode (FEL)
+
+Hold the hidden button behind the vent slot with something that is not metal, switch on, and release after about 2 seconds. The screen stays dark and USB shows `1F3A:EFE8`. This is in the chip itself, so it works even with broken flash. Use it to read a full backup before anything else. Restoring a backup this way was *not tested*.
+
+## Unlocking 150 MHz and the generator
+
+Two values decide the model. Read and write down the originals first:
+
+```
+PRIVate:SET:MODEl?     DSO2C10
+PRIVate:SET:PCB?       003.002.001.000.000.000.000.000
+PRIVate:SET:SERIal?
+```
+
+These were sent, two seconds apart, and read back to check:
+
+```
+PRIVate:SET:MODEl1 DSO2D15
+PRIVate:SET:PCB "003.002.001.000.000.000.000.001"
+```
+
+It now reports itself as a DSO2D15 and the generator works. The serial number did not change.
+
+**Do not send** `PRIVate:FACTORY:RESET`, `PRIVate:CLEAr:EE` or `PRIVate:WRITE:EEPROM`. They look like they could erase the calibration.
+
+## USB login (console mod)
+
+The community mod adds two kernel modules (`u_serial.ko`, `usb_f_acm.ko`), a script and one line in `/etc/inittab`. The front USB port on this scope does not work, so it was installed another way:
+
+1. Take the kernel and device tree from your own backup (`payload.py`).
+2. Pack them with a tiny helper system (`pack.py`).
+3. Load it all into RAM in recovery mode (`load_helper.sh`). This writes nothing to flash.
+4. On the helper's serial port: `sh /helper/console_mod check 4`, then `install 4`. `undo 4` takes it out again.
+
+It was first tested in an emulator on a copy of the flash (`kbuild.sh`, `emu.sh`, `testrun`). The scripts are the ones used, with local paths removed. They expect a particular work folder, so read them before running. You need your own backup, the mod's files, a BusyBox root file system and `sunxi-fel`.
+
+Afterwards the rear USB offers a serial port. Log in as `root`, 115200 baud, no password.
+
+Sending the whole screen in one go over serial lost about 3% of the bytes. The screenshot script sends small checked pieces instead.
+
+## Remote commands (SCPI)
+
+USBTMC on interface 2. On Windows it needs the WinUSB driver.
+
+- **The front panel locks** on any message that does not contain `*IDN?`, until the cable is pulled or the scope restarts. Add it to everything: `CHANnel1:SCALe 0.5;*IDN?`
+- Do not use `SYSTem:LOCKed OFF` to undo that. It unlocks, but leaves the message stuck on screen.
+- Join several questions with `;:`, for example `CHANnel1:SCALe?;:TIMebase:SCALe?;*IDN?`
+- `RUN` and `STOP` do nothing. Use `RUNning ON` and `RUNning OFF`.
+- Single shot: `TRIGger:SWEep SINGle`, then `RUNning ON`.
+- Screen data on the serial port and SCPI answers at the same time can damage each other: answers arrive full of zeros. Take turns.
+- **`DDS:BURSt:SWITch` also turns the generator output on.** The type, frequency, amplitude, offset and duty commands do not.
+- Settings changed by SCPI are not saved. The scope saves its state (`/data/setup/last.pho`) after a button press (seen with Run/Stop), and that is what it starts with next time, generator output included.
+
+### Waveform data
+
+`PRIVate:WAVeform:DATA:ALL?` returns the recording in blocks. Stop the scope first, and repeat until all of it has arrived. Each block has a 128-byte header:
+
+| Bytes | Meaning |
+|---|---|
+| 11-19 | total samples, text |
+| 20-28 | position of this block, text |
+| 39, 41 | CH1 and CH2 offset, 16-bit, 25 per division |
+| 47, 54 | CH1 and CH2 volts per division, 7 characters each |
+| 75-78 | channel on or off |
+| 79-87 | samples per second, text |
+
+Then signed 8-bit samples. With both channels on, the first half of each block is CH1 and the second half CH2.
+`volts = (sample - offset) / 25 * volts_per_division`. The probe setting is already included.
+
+### Custom generator shapes
+
+- One shape is 4096 points, 16-bit little-endian, from 0 (lowest) to 4095 (highest).
+- Select the slot **first**: `DDS:TYPE ARB1` to `ARB4`. The upload goes to whatever type is selected, and with a standard shape selected the program marks a byte outside the slots.
+- Then send 8192 bytes with `DDS:ARB:DAC16:BIN #41024<1024 bytes>`, eight times.
+- The scope collects bytes until it has 8192. If an upload breaks off, restart the scope before sending another, or it will run past its buffer.
+- It saves the shape as `/data/wave/1.arb` to `4.arb`: `arb\0`, the 32-bit number `0x1100`, then the points. Shapes survive a restart.
+
+Checked by playing two shapes into CH1: both matched by more than 99%. Sharp edges overshot by about 0.4 V on 2 V. The scope's own square wave did the same, so it comes from the generator or probe, most likely the probe adjustment.
+
+## Buttons
+
+`/dev/input/event0`, codes 1 to 52, normal 16-byte events, 1 = pressed. Code 21 is Run/Stop. Writing events to that file works like pressing the button, but only one program can receive them: phoenix takes the device for itself. So does the `dbus-daemon` it starts, which inherits it. Both must be closed before anything else can read the buttons.
+
+## Theme
+
+- Trace colours are a table in `phoenix` at `0xBB1F4`. Nine bytes make the red theme.
+- Icons are `/dso/app/res/drawable/*.ico`. They are not real .ico files: width and height as 32-bit numbers, then RGBA dots.
+- The same pictures are packed again inside `/dso/app/res_drawable.bin`, and some are only used from there. Change both.
+- `build_theme.py` makes the package from your own files. Unpack `stealth_red.tar.gz` in `/dso/app`, then on the scope: `sh /dso/app/theme/theme.sh install`, restart, `confirm`. Then `addbin <res_red.bin.gz>` for the packed pictures, restart, `confirm`.
+- The first start is a trial. Unless you run `theme.sh confirm`, the start after that puts the originals back. `theme.sh undo` works any time.
+
+## Doom
+
+- Close phoenix and dbus-daemon first, or no key reaches the game.
+- The program copies the game to `/tmp`, starts it with `-nosound -scaling 2`, and sends key presses to `event0`.
+- This fbDOOM build has its own key map (up 18, down 24, left 15, right 16, fire 9, use 17, enter 10, menu 21). Code 25 quits the game.
+- Its debug log prints "pressed" and "released" the wrong way round.
+- About 18 MB of RAM stays free. The PC sees 2 to 3 pictures a second; the scope's own screen should be faster, but its speed was not measured.
+
+## Traps
+
+- BusyBox here has no `base64` or `timeout`, and its `dd` has no `count_bytes`. `head -c`, `gunzip`, `uudecode` and `usleep` work.
+- UBI formats blank flash when you attach it. Check for the `UBI#` mark first, and never attach the `data` partition.
+- The front USB port logged `VBUS_ERROR in a_wait_vrise`: its 5 V did not come up. No stick or card was ever detected on this scope.

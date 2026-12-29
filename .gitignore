@@ -1,0 +1,18 @@
+# firmware, dumps and game files must never be committed
+*.bin
+*.wad
+fbdoom
+phoenix
+*.ico
+*.upk
+*.ko
+*.gz
+*.dtb
+*zImage*
+# made while using the programs
+programs/screenshots/
+programs/waveforms/
+programs/presets/
+programs/button_codes/
+__pycache__/
+venv/

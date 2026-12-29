@@ -1,0 +1,14 @@
+#!/bin/busybox sh
+# Hantek helper: runs only from RAM. Never attaches or mounts the scope's flash by itself.
+/bin/busybox --install -s /bin 2>/dev/null
+export PATH=/bin:/sbin HOME=/
+mount -t proc proc /proc; mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev; mkdir -p /dev/pts /tmp /mnt/root
+mount -t devpts devpts /dev/pts; mount -t tmpfs tmpfs /tmp
+/helper/usb_up > /tmp/usb_up.log 2>&1
+cat /tmp/usb_up.log > /dev/console 2>&1
+[ -f /test/run ] && sh /test/run &
+while true; do
+  if [ -c /dev/ttyGS0 ]; then setsid sh -c 'exec sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1'; fi
+  sleep 1
+done

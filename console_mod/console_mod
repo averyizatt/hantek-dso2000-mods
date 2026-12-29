@@ -1,0 +1,35 @@
+#!/bin/sh
+# console_mod check|install|undo MTDNUM   - 'install' and 'undo' WRITE to the scope's flash
+A=$1; M=$2; R=/mnt/root; F="etc/acm_module/acm_gadget.sh etc/acm_module/u_serial.ko etc/acm_module/usb_f_acm.ko etc/init.d/S30_usb_serial.sh"
+die(){ echo "STOP: $*"; cd /; umount $R 2>/dev/null; [ -e /dev/ubi0 ] && ubidetach_; exit 1; }
+ubidetach_(){ [ -x /bin/ubidetach ] && ubidetach -m $M; }
+case "$A" in check|install|undo) ;; *) echo "usage: console_mod check|install|undo MTDNUM"; exit 1;; esac
+grep -q "^mtd$M:" /proc/mtd || die "no mtd$M"
+# only the 79 MB rootfs area; the neighbouring 28 MB 'data' area must not be attached
+[ "$(cat /sys/class/mtd/mtd$M/size)" = 82837504 ] || die "mtd$M is not the size of the scope's rootfs area"
+# UBI silently formats blank flash when attached, so insist on an existing UBI header first
+[ "$(dd if=/dev/mtd$M bs=2048 count=1 2>/dev/null | head -c 4)" = "UBI#" ] || die "mtd$M does not hold a UBI file system"
+if [ ! -e /sys/class/ubi/ubi0 ]; then ubiattach -m $M -O 2048 /dev/ubi_ctrl || die "attach failed"; fi
+[ "$(cat /sys/class/ubi/ubi0_0/name)" = rootfs ] || die "volume is not rootfs"
+O=ro; [ $A = check ] || O=rw
+mount -t ubifs -o $O ubi0:rootfs $R || die "mount failed"
+[ -f $R/dso/app/phoenix ] && grep -q '^.*Model=DSO2' $R/cache/system.inf || die "not the scope's file system"
+SUM=$(sha256sum < $R/etc/inittab | cut -d' ' -f1); OLD=$(cat /helper/inittab.old.sha); NEW=$(cat /helper/inittab.new.sha)
+if [ $A = check ]; then
+  case $SUM in $OLD) echo "inittab: original";; $NEW) echo "inittab: mod installed";; *) echo "inittab: UNKNOWN $SUM";; esac
+  for f in $F; do [ -e $R/$f ] && echo "present $f" || echo "absent  $f"; done; df $R | tail -n 1
+elif [ $A = install ]; then
+  [ $SUM = $OLD ] || die "inittab is not the expected original"
+  for f in $F; do [ ! -e $R/$f ] || die "$f already exists"; done
+  cp $R/etc/inittab $R/etc/inittab.orig && sync || die "backup copy failed"
+  mkdir -p $R/etc/acm_module; for f in $F; do cp /helper/mod/$f $R/$f && chmod 755 $R/$f || die "copy $f"; done; sync
+  # startup file last, swapped in one step, so an interruption leaves the original in place
+  cp /helper/mod/etc/inittab $R/etc/inittab.new && chmod 644 $R/etc/inittab.new && sync && mv $R/etc/inittab.new $R/etc/inittab && sync || die "inittab"
+elif [ $A = undo ]; then
+  if [ -f $R/etc/inittab.orig ]; then [ "$(sha256sum < $R/etc/inittab.orig | cut -d' ' -f1)" = $OLD ] || die "inittab.orig damaged"; mv $R/etc/inittab.orig $R/etc/inittab; else [ $SUM = $OLD ] || die "no inittab.orig"; fi
+  sync; for f in $F; do rm -f $R/$f; done; rm -f $R/etc/inittab.new; rmdir $R/etc/acm_module 2>/dev/null; sync
+fi
+umount $R || die "umount failed"
+if [ $A = install ]; then mount -t ubifs -o ro ubi0:rootfs $R || die "remount failed"
+  for f in $F etc/inittab; do cmp /helper/mod/$f $R/$f || die "verify $f"; done; umount $R; fi
+echo "DONE $A OK"
