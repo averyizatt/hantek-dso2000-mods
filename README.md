@@ -1,128 +1,271 @@
 <h1 align="center">Hantek DSO2000 mods</h1>
 
-<p align="center">Control the scope from a PC, put your own pictures on it, plot frequency response, and play Doom.<br>
-For the Hantek DSO2C10 and its DSO2000 relatives.</p>
+<p align="center">See and control the scope from your PC, plot frequency response, put your own pictures on it, and play Doom.</p>
 
-<p align="center"><img src="docs/images/background.png" width="640" alt="Oscilloscope screen with a red trace, a red theme and a custom name behind the grid"></p>
+<p align="center"><img src="docs/images/live_view.png" width="820" alt="The Scope live view program: the scope's screen on the left, clickable controls on the right"></p>
+
+<p align="center">
+<a href="#what-it-can-do">What it can do</a> ·
+<a href="#will-it-work-on-my-scope">Will it work on mine?</a> ·
+<a href="#set-it-up">Set it up</a> ·
+<a href="#how-to">How to</a> ·
+<a href="#if-something-goes-wrong">Problems</a> ·
+<a href="docs/FINDINGS.md">Technical notes</a>
+</p>
+
+## What it can do
+
+**From the PC, with Scope live view**
+
+- Watch the scope's screen live and save pictures of it
+- Click the main controls: run, volts, time, trigger, auto set
+- Save and load named presets
+- Save every recorded sample as a CSV file and a picture
+- Draw a waveform with the mouse and play it from the generator
+- Sweep a circuit and plot its gain and phase
+
+**On the scope itself**
+
+- Your own picture behind the grid
+- Your own start-up screen
+- A red theme for the trace, icons and highlights
+- Doom, played from the PC keyboard
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/doom.png" alt="Doom on the scope"><br><b>Doom</b>, played from the PC keyboard</td>
-<td width="50%"><img src="docs/images/splash.png" alt="Custom start-up screen"><br><b>Your own start-up screen</b></td>
+<td width="50%"><img src="docs/images/response_example.png" alt="Gain and phase plot"><br><b>Frequency response</b> (a simulated 1 kHz filter)</td>
+<td width="50%"><img src="docs/images/shapes_page.png" alt="Drawing a waveform with the mouse"><br><b>Drawing a waveform</b></td>
 </tr>
 <tr>
-<td><img src="docs/images/shapes_page.png" alt="Drawing a waveform with the mouse"><br><b>Draw a waveform</b> and play it from the generator</td>
-<td><img src="docs/images/response_example.png" alt="Gain and phase plot"><br><b>Frequency response plots</b> (this one is a simulated 1 kHz filter)</td>
+<td><img src="docs/images/splash.png" alt="Custom start-up screen"><br><b>Custom start-up screen</b></td>
+<td><img src="docs/images/doom.png" alt="Doom on the scope"><br><b>Doom</b></td>
 </tr>
 </table>
 
+## Will it work on my scope?
+
+Everything was made and tested on **one scope**:
+
+| | |
+|---|---|
+| Model | DSO2C10, unlocked to report itself as a DSO2D15 |
+| Board | `003.002.001` |
+| Software | `3.0.1 (250509.00)` |
+| PC | Windows 11 |
+
+Other DSO2000 models and software versions may differ, and nobody has tried them with this. The generator features need a scope whose generator works.
+
 > [!WARNING]
-> Everything here was tested on **one scope**: a DSO2C10, PCB `003.002.001`, software `3.0.1 (250509.00)`. Other versions may differ, and a mistake can stop your scope from starting. Read a full flash backup first.
+> A mistake while changing the scope can stop it from starting. **Make a full flash backup before you change anything.** You do this at your own risk.
 
-## What you get
+## Set it up
 
-| Mod | What it does | Changes the scope? |
-|---|---|---|
-| **Scope live view** | Live screen on the PC, clickable controls, named presets, waveforms saved as CSV and PNG | No |
-| **Frequency response** | Sweeps the generator through a circuit and plots gain and phase | No |
-| **Custom shapes** | Draw a waveform or load a CSV, then play it from GEN OUT | Stores it in one of the scope's four Arb slots |
-| **Doom** | Runs from temporary memory, gone after a restart | No |
-| **Picture behind the trace** | Any picture under the grid. No measurable extra processor load | Yes, with undo |
-| **Start-up screen** | Replaces the Hantek logo | Yes, with restore |
-| **Stealth red theme** | Red trace, icons and highlights | Yes, with undo |
-| **USB login** | A root shell over the rear USB cable. The live screen, Doom and the pictures need it | Yes, with undo |
+You do this once. **Everything here needs step 2**, including the Windows programs: they use the USB connection that it adds.
 
-## Getting started
+### 1. Back up the scope
 
-**1. Back up the flash.** See [recovery mode](docs/FINDINGS.md#recovery-mode-fel).
+Put the scope in [recovery mode](docs/FINDINGS.md#recovery-mode-fel) and copy its whole flash to your PC. Keep the copy private, because it contains your serial number.
 
-**2. Add the USB login.** The scripts are in [`console_mod/`](console_mod). This is the hardest step: it starts a small Linux from the scope's memory in recovery mode, built from your own scope's files.
+### 2. Add the USB login
 
-**3. Connect the rear USB port.** Windows shows a serial port and a device called `DSO2C10` or `DSO2D15`. Give that second device the WinUSB driver, for example with [Zadig](https://zadig.akeo.ie). The controls, presets, waveforms and generator need it.
+This makes the scope show up on your PC as a serial port you can log in to.
 
-**4. Run `programs/Scope live view.exe`.** Use one program at a time; they share the cable.
+It is the hardest step, and there is no one-click installer. You need Linux or WSL and some experience with it. Follow [USB login](docs/FINDINGS.md#usb-login-console-mod) in the technical notes; the scripts are in [`console_mod/`](console_mod).
+
+### 3. Connect it to the PC
+
+1. Connect the scope's **rear** USB port to the PC.
+2. Open Device Manager. You should see a **USB Serial Device** with a COM number, such as `COM8`. Write that number down.
+3. There is a second device called `DSO2C10` or `DSO2D15`. Give it the **WinUSB** driver, for example with [Zadig](https://zadig.akeo.ie). Do not change the serial device's driver.
+
+### 4. Start the program
+
+[Download this project](https://github.com/averyizatt/hantek-dso2000-mods/archive/refs/heads/main.zip), unzip it, and run **`programs\Scope live view.exe`**. The scope's screen should appear within a few seconds.
+
+Windows may warn you because the programs are not signed. You can build them yourself instead: run `src\build.ps1`, which uses the compiler that comes with Windows.
+
+## How to
+
+Click a heading to open it.
+
+<details>
+<summary><b>Measure a frequency response</b></summary>
+<br>
+
+1. Connect **GEN OUT** to your circuit's input, and put the **CH1** probe there too.
+2. Put the **CH2** probe on the circuit's output.
+3. Set each probe's ratio (1x or 10x) on the **Controls** page.
+4. On the **Response** page, choose the range and press **Start sweep**.
+
+Each point takes about 3 seconds. You get a PNG and a CSV file in `programs\waveforms`.
+
+Adjust your probes first, or their error shows up in the plot. With only one probe, choose "CH1 only"; you then get gain but no phase.
+
+*Tested with a simulated filter and with the generator connected straight to the scope, but not on a real circuit yet.*
+
+</details>
+
+<details>
+<summary><b>Play your own waveform</b></summary>
+<br>
+
+1. On the **Shapes** page, draw with the mouse, pick a ready-made shape or open a CSV file.
+2. Choose a slot, Arb 1 to 4, and press **Send to scope**. This replaces what was in that slot.
+3. On the **Generator** page, choose the same slot, set the frequency and height, and press **Send to scope**.
+4. Check what is connected to GEN OUT, then press **Switch ON**.
+
+</details>
+
+<details>
+<summary><b>Log in to the scope and send files to it</b></summary>
+<br>
+
+The next three sections need this.
+
+**To log in,** use a serial terminal such as [PuTTY](https://www.chiark.greenend.org.uk/~sgtatham/putty/): connection type Serial, your COM number, speed `115200`. The user is `root` and there is no password. Type `reboot` to restart the scope.
+
+**To send a file,** open PowerShell in the project folder:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+theme\send_file.ps1 -Port COM8 -File picture.bin -Dest /tmp/picture.bin
+```
+
+It ends with `COPIED AND VERIFIED` when the copy is good. Close Scope live view and PuTTY first, because only one program can use the port at a time.
+
+The picture scripts need [Python](https://www.python.org) with Pillow: `python -m pip install pillow`
+
+</details>
 
 <details>
 <summary><b>Put a picture behind the trace</b></summary>
+<br>
 
-Dark pictures work best. You need Python with Pillow. Replace `COM8` with your port.
-
-```powershell
-python background/make_background.py picture.png plotbg.565
-```
-
-Log in over the serial port as `root`, run `mkdir -p /dso/app/plotbg`, log out, then send the files:
-
-```powershell
-foreach ($f in 'plotbg.565','background\plotbg.so','background\start.sh','background\plotbg.sh') { theme\send_file.ps1 -Port COM8 -File $f -Dest "/dso/app/plotbg/$(Split-Path $f -Leaf)" }
-```
-
-On the scope:
+**On the scope,** make the folder:
 
 ```sh
-sh /dso/app/plotbg/plotbg.sh install   # then restart and look
-sh /dso/app/plotbg/plotbg.sh confirm   # keep it. Without this, the picture is left out from the second start on
-sh /dso/app/plotbg/plotbg.sh undo      # back to normal
+mkdir -p /dso/app/plotbg
 ```
+
+**On the PC,** convert your picture and send the files. Dark, simple pictures work best.
+
+```powershell
+python background\make_background.py picture.png plotbg.565
+foreach ($f in 'plotbg.565','background\plotbg.so','background\start.sh','background\plotbg.sh') {
+  theme\send_file.ps1 -Port COM8 -File $f -Dest "/dso/app/plotbg/$(Split-Path $f -Leaf)"
+}
+```
+
+**On the scope,** install it and restart:
+
+```sh
+sh /dso/app/plotbg/plotbg.sh install
+reboot
+```
+
+If it looks right, keep it. Until you do, it is a trial and disappears at the second start.
+
+```sh
+sh /dso/app/plotbg/plotbg.sh confirm
+```
+
+To remove it, run `sh /dso/app/plotbg/plotbg.sh undo` and restart.
+
+It adds no measurable load. If you use the red theme, it also makes the CH2 trace properly white instead of grey.
 
 </details>
 
 <details>
 <summary><b>Change the start-up screen</b></summary>
+<br>
 
-```powershell
-python splash/wordmark.py "your name" splash.png     # or use your own 800x480 picture
-python splash/make_splash.py splash.png splash.bin
+**On the scope,** make the folder:
+
+```sh
+mkdir -p /dso/app/splash
 ```
 
-Send `splash.bin` to `/tmp/splash.bin` and `splash/splash.sh` to `/dso/app/splash/splash.sh` the same way as above. On the scope:
+**On the PC,** make a picture from your name, or use your own 800x480 picture as `splash.png`:
+
+```powershell
+python splash\wordmark.py "your name" splash.png
+python splash\make_splash.py splash.png splash.bin
+theme\send_file.ps1 -Port COM8 -File splash.bin -Dest /tmp/splash.bin
+theme\send_file.ps1 -Port COM8 -File splash\splash.sh -Dest /dso/app/splash/splash.sh
+```
+
+**On the scope,** write it. **Do not switch the scope off while this runs.** It takes a few seconds.
 
 ```sh
 sh /dso/app/splash/splash.sh write /tmp/splash.bin
-sh /dso/app/splash/splash.sh restore                 # Hantek's picture again
 ```
 
-**Do not switch the scope off while it writes.** It takes a few seconds. The script reads everything back, and puts the old picture back if something does not match.
+Wait for `PICTURE VERIFIED` and `REST OF THE AREA UNCHANGED`. If the check fails, the script puts the old picture back.
+
+To get Hantek's picture back, run `sh /dso/app/splash/splash.sh restore`.
 
 </details>
 
 <details>
-<summary><b>Measure a frequency response</b></summary>
+<summary><b>Install the red theme</b></summary>
+<br>
 
-Connect GEN OUT to the circuit's input and to CH1, and the circuit's output to CH2. Open the **Response** page, choose the range and press **Start sweep**. A point takes about 3 seconds. You get a PNG and a CSV.
-
-With only one probe, choose "CH1 only". Two probes are better: their errors mostly cancel, and you also get phase.
+The theme is built from your own scope's files, so it is not ready to download. [Theme](docs/FINDINGS.md#theme) in the technical notes has the steps. It starts as a trial too, and can be undone.
 
 </details>
 
 <details>
 <summary><b>Play Doom</b></summary>
+<br>
 
-The game files are not included. [`programs/doom/README.txt`](programs/doom/README.txt) says which two you need and how to check them.
+1. Get the two game files listed in [`programs/doom/README.txt`](programs/doom/README.txt). They are not included here.
+2. Put them in `programs\doom`, close Scope live view, and run **`programs\Play Doom.exe`**.
+
+The scope stops measuring while you play. The game only runs from temporary memory, so a restart removes it.
 
 </details>
 
-## What is where
+<details>
+<summary><b>Unlock 150 MHz and the generator</b></summary>
+<br>
 
-| Folder | Contents |
+The commands that worked on this scope are in [Unlocking](docs/FINDINGS.md#unlocking-150-mhz-and-the-generator). Read the warnings there, and write down your original values first.
+
+</details>
+
+## If something goes wrong
+
+| Problem | Try this |
 |---|---|
-| [`programs/`](programs) | Windows programs, ready to run |
-| [`src/`](src) | Their C# source. `build*.ps1` uses the compiler that comes with Windows |
-| [`background/`](background) | Picture behind the trace: C source, compiled library, install script |
-| [`splash/`](splash) | Start-up screen: picture converter, name maker, write script |
-| [`theme/`](theme) | Builds the red theme from your own scope's files |
-| [`console_mod/`](console_mod) | USB login |
-| [**`docs/FINDINGS.md`**](docs/FINDINGS.md) | **Everything learned:** flash layout, remote commands, file formats, unlocking, traps |
-| [`docs/IDEAS.md`](docs/IDEAS.md) | What could be done next |
+| "Waiting for the scope" or "Scope not found" | Check that the scope is on, the **rear** USB port is used, and the USB login is installed |
+| "The scope's port is in use" | Close PuTTY and any other scope program |
+| The picture works but the buttons do not | The `DSO2C10` or `DSO2D15` device needs the WinUSB driver (setup step 3) |
+| The COM number changed | This can happen after a restart. Look it up again in Device Manager |
+| The scope's own buttons stopped working | Another program locked them over USB. Pull the USB cable or restart the scope |
+| The scope no longer starts | [Recovery mode](docs/FINDINGS.md#recovery-mode-fel) works even with broken flash, but restoring a backup that way has not been tested |
 
 ## Safety
 
-- **Check what is wired to GEN OUT** before you switch the generator on or start a sweep.
+- **Check what is connected to GEN OUT** before you switch the generator on or start a sweep.
+- **Never clip a probe or its ground lead onto mains.** The ground clips are connected to earth, so this can cause a dangerous short circuit.
 - **The USB login has no password.** Anyone with the cable can change anything on the scope.
-- Never write to parts of the flash that these scripts do not touch. The start-up program and the calibration are in there too.
+- **Do not write to other parts of the flash.** The start-up program is in there too.
+
+## What is in each folder
+
+| Folder | Contents |
+|---|---|
+| [`programs/`](programs) | The Windows programs, ready to run |
+| [`src/`](src) | Their C# source code |
+| [`background/`](background) | Picture behind the trace |
+| [`splash/`](splash) | Start-up screen |
+| [`theme/`](theme) | Red theme, and the tool that sends files to the scope |
+| [`console_mod/`](console_mod) | USB login |
+| [`docs/FINDINGS.md`](docs/FINDINGS.md) | Technical notes: flash layout, remote commands, file formats, traps |
+| [`docs/IDEAS.md`](docs/IDEAS.md) | Ideas that nobody has made yet |
 
 ## Not included
 
-No Hantek firmware, flash dumps, icons or other Hantek files, no Doom files and no community packages. The scripts work from files you take from your own scope.
+There is no Hantek firmware, no flash backup and no Doom game file here. The scripts work with files from your own scope.
 
-Not connected to Hantek or id Software. No warranty.
+This project is not connected to Hantek or id Software, and comes with no warranty.

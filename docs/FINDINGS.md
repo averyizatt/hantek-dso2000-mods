@@ -87,7 +87,7 @@ Sending the whole screen in one go over serial lost about 3% of the bytes. The s
 
 ## Remote commands (SCPI)
 
-USBTMC on interface 2. On Windows it needs the WinUSB driver.
+USBTMC on interface 2. On Windows it needs the WinUSB driver. Interface 2 only exists with the USB login installed. A stock scope is a single device without interface numbers, and the Windows programs here do not look for that.
 
 - **The front panel locks** on any message that does not contain `*IDN?`, until the cable is pulled or the scope restarts. Add it to everything: `CHANnel1:SCALe 0.5;*IDN?`
 - Do not use `SYSTem:LOCKed OFF` to undo that. It unlocks, but leaves the message stuck on screen.
@@ -149,7 +149,7 @@ Checked by playing two shapes into CH1: both matched by more than 99%. Sharp edg
 
 - Every frequency gets a recording of 6 to 15 full waves. A sine of the known frequency is fitted to all samples, which gives size and phase and ignores most noise.
 - Simulated filter with noise and 8-bit steps: worst error 0.015 dB and 0.08 degrees.
-- Generator straight into CH1 through a 10x probe: -1.0 to +1.4 dB from 20 Hz to 1 MHz. It rises by about 2.4 dB between 60 Hz and 10 kHz, which looks like a probe whose trimmer needs adjusting. The spikes on square waves fit that too.
+- Generator straight into CH1 through a 10x probe: -1.0 to +1.4 dB from 20 Hz to 1 MHz. It rises by about 2.4 dB between 60 Hz and 10 kHz, which looked like a probe whose trimmer needed adjusting. The probe has been adjusted since and its square wave is now flat to about 1%; the sweep was not repeated.
 - CH2 with nothing connected: below -75 dB.
 - *Not tested* on a real filter or amplifier yet.
 
